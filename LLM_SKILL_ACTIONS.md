@@ -11,9 +11,13 @@ Le fichier `actions.json` doit obligatoirement respecter ce format :
 {
   "cycleLength": 16,
   "actions": {
-    "identifiant_unique": {
-      "label": "Libellé de l'action",
+    "pushups": {
+      "label": "Faire 5 pompes",
       "pauses": [1, 5, 11]
+    },
+    "hydrate": {
+      "label": "Boire de l'eau",
+      "pauses": [4, 8, 12, 16]
     }
   }
 }
@@ -21,9 +25,10 @@ Le fichier `actions.json` doit obligatoirement respecter ce format :
 
 ### Règles de formatage impératives :
 1. **cycleLength** : Toujours égal à `16` (sauf si l'utilisateur demande explicitement de le changer).
-2. **Clé de l'action** (ex: `"pushups"`) : Identifiant court en minuscules, sans espaces ni accents (ex: `squats`, `neck_stretch`).
-3. **label** : Le texte exact en français demandé par l'utilisateur.
-4. **pauses** : Tableau d'entiers ordonnés (de 1 à `cycleLength`) représentant les numéros de pauses.
+2. **Multi-actions** : L'objet `"actions"` peut contenir plusieurs actions différentes (jusqu'à 16 actions uniques ou plus, par exemple une action par numéro de pause).
+3. **Clé de l'action** (ex: `"pushups"`) : Identifiant unique court en minuscules, sans espaces ni accents (ex: `squats`, `neck_stretch`).
+4. **label** : Le texte dans la langue demandée par l'utilisateur.
+5. **pauses** : Tableau d'entiers ordonnés (de 1 à `cycleLength`) représentant les numéros de pauses.
 
 ---
 
