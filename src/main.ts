@@ -5,6 +5,7 @@ import StatusBar from 'StatusBarComponent.svelte'
 import Timer from 'Timer'
 import Tasks from 'Tasks'
 import TaskTracker from 'TaskTracker'
+import PomodoroActions from 'PomodoroActions'
 
 export default class PomodoroTimerPlugin extends Plugin {
     private settingTab?: PomodoroSettings
@@ -15,6 +16,8 @@ export default class PomodoroTimerPlugin extends Plugin {
 
     public tracker?: TaskTracker
 
+    public actions?: PomodoroActions
+
     async onload() {
         const settings = await this.loadData()
         this.settingTab = new PomodoroSettings(this, settings)
@@ -22,6 +25,7 @@ export default class PomodoroTimerPlugin extends Plugin {
         this.tracker = new TaskTracker(this)
         this.timer = new Timer(this)
         this.tasks = new Tasks(this)
+        this.actions = new PomodoroActions(this)
 
         this.registerView(VIEW_TYPE_TIMER, (leaf) => new TimerView(this, leaf))
 
@@ -82,6 +86,14 @@ export default class PomodoroTimerPlugin extends Plugin {
                 })
             },
         })
+
+        this.addCommand({
+            id: 'show-action-totals',
+            name: 'Pomodoro Actions: show totals',
+            callback: () => {
+                this.actions?.showTotals()
+            },
+        })
     }
 
     public getSettings(): Settings {
@@ -90,11 +102,16 @@ export default class PomodoroTimerPlugin extends Plugin {
         )
     }
 
+    public updateSettings(newSettings: Partial<Settings>) {
+        this.settingTab?.updateSettings(newSettings)
+    }
+
     onunload() {
         this.settingTab?.unload()
         this.timer?.destroy()
         this.tasks?.destroy()
         this.tracker?.destory()
+        this.actions?.destroy()
     }
     async activateView() {
         let { workspace } = this.app

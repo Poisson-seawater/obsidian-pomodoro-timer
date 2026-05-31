@@ -32,6 +32,11 @@ export interface Settings {
     useSystemNotification: boolean
     taskFormat: TaskFormat
     lowFps: boolean
+    enableActions: boolean
+    actionsFolder: string
+    cyclePosition: number
+    lastCompletedDate: string
+    dailyCompletedCount: number
 }
 
 export default class PomodoroSettings extends PluginSettingTab {
@@ -53,6 +58,11 @@ export default class PomodoroSettings extends PluginSettingTab {
         useSystemNotification: false,
         taskFormat: 'TASKS',
         lowFps: false,
+        enableActions: false,
+        actionsFolder: 'Pomodoro',
+        cyclePosition: 0,
+        lastCompletedDate: '',
+        dailyCompletedCount: 0,
     }
 
     static settings: Writable<Settings> = writable(
@@ -69,6 +79,14 @@ export default class PomodoroSettings extends PluginSettingTab {
         super(plugin.app, plugin)
         this.plugin = plugin
         this._settings = { ...PomodoroSettings.DEFAULT_SETTINGS, ...settings }
+        
+        // Reset daily count if day has changed since last pomodoro completion
+        const today = moment().format('YYYY-MM-DD')
+        if (this._settings.lastCompletedDate !== today) {
+            this._settings.dailyCompletedCount = 0
+            this._settings.lastCompletedDate = today
+        }
+
         PomodoroSettings.settings.set(this._settings)
         this.unsubscribe = PomodoroSettings.settings.subscribe((settings) => {
             this.plugin.saveData(settings)
@@ -101,6 +119,32 @@ export default class PomodoroSettings extends PluginSettingTab {
     public display() {
         const { containerEl } = this
         containerEl.empty()
+
+        new Setting(containerEl)
+            .setName('Work duration (minutes)')
+            .setDesc('Duration of the work session')
+            .addText((text) => {
+                text.setValue(this._settings.workLen.toString())
+                text.onChange((value) => {
+                    const num = parseInt(value)
+                    if (!isNaN(num) && num >= 1) {
+                        this.updateSettings({ workLen: num })
+                    }
+                })
+            })
+
+        new Setting(containerEl)
+            .setName('Break duration (minutes)')
+            .setDesc('Duration of the break session')
+            .addText((text) => {
+                text.setValue(this._settings.breakLen.toString())
+                text.onChange((value) => {
+                    const num = parseInt(value)
+                    if (!isNaN(num) && num >= 0) {
+                        this.updateSettings({ breakLen: num })
+                    }
+                })
+            })
 
         new Setting(containerEl)
             .setName('Enable Status Bar Timer')
@@ -321,6 +365,29 @@ export default class PomodoroSettings extends PluginSettingTab {
                 }
             }
         }
+
+        new Setting(containerEl).setHeading().setName('Pomodoro Actions')
+        new Setting(containerEl)
+            .setName('Enable pomodoro actions')
+            .setDesc(
+                'Annonce une action à faire pendant la pause et demande une confirmation oui/non en fin de pause.',
+            )
+            .addToggle((toggle) => {
+                toggle.setValue(this._settings.enableActions)
+                toggle.onChange((value) => {
+                    this.updateSettings({ enableActions: value })
+                })
+            })
+        new Setting(containerEl)
+            .setName('Actions folder')
+            .setDesc('Dossier du coffre pour actions.json et pomodoro-log.csv')
+            .addText((text) => {
+                text.setPlaceholder('Pomodoro')
+                text.setValue(this._settings.actionsFolder)
+                text.onChange((value) => {
+                    this.updateSettings({ actionsFolder: value })
+                })
+            })
 
         new Setting(containerEl).addButton((button) => {
             button.setButtonText('Restore Settings')

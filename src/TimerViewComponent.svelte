@@ -4,6 +4,7 @@ import TimerSettingsComponent from 'TimerSettingsComponent.svelte'
 import type Timer from 'Timer'
 import type Tasks from 'Tasks'
 import type TaskTracker from 'TaskTracker'
+import { settings } from 'stores'
 
 export let timer: Timer
 export let tasks: Tasks
@@ -99,6 +100,9 @@ const toggleExtra = (value: 'settings' | 'tasks') => {
                     />
                 </g>
             </svg>
+        </div>
+        <div class="daily-count">
+            Today: {$settings.dailyCompletedCount ?? 0} 🍅
         </div>
         <div class="btn-group">
             <span
@@ -330,5 +334,13 @@ const toggleExtra = (value: 'settings' | 'tasks') => {
     50% {
         opacity: 0;
     }
+}
+
+.daily-count {
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    margin-top: 0.5rem;
+    font-weight: 500;
+    text-align: center;
 }
 </style>

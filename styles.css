@@ -38,3 +38,14 @@ If your plugin does not need CSS, delete this file.
     overflow: hidden;
     line-break: anywhere;
 }
+
+.pomodoro-action-modal .setting-item {
+    border-top: none;
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+}
+
+.pomodoro-action-modal .setting-item:last-child {
+    justify-content: flex-end;
+    padding-top: 0.8rem;
+}

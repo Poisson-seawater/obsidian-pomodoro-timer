@@ -3,7 +3,7 @@ import PomodoroTimerPlugin from 'main'
 import Worker from 'clock.worker'
 import { writable, derived } from 'svelte/store'
 import type { Readable } from 'svelte/store'
-import { Notice, TFile } from 'obsidian'
+import { Notice, TFile, moment } from 'obsidian'
 import Logger, { type LogContext } from 'Logger'
 import DEFAULT_NOTIFICATION from 'Notification'
 import type { Unsubscriber } from 'svelte/motion'
@@ -153,14 +153,17 @@ export default class Timer implements Readable<TimerStore> {
         }
     }
 
-    private timeup() {
+    private async timeup() {
         let autostart = false
+        let logContext: LogContext | null = null
         this.update((state) => {
-            const ctx = this.createLogContext(state)
-            this.processLog(ctx)
+            logContext = this.createLogContext(state)
             autostart = state.autostart
-            return this.endSession(state)
+            return this.endSession(state, true)
         })
+        if (logContext) {
+            await this.processLog(logContext)
+        }
         if (autostart) {
             this.start()
         }
@@ -183,6 +186,22 @@ export default class Timer implements Readable<TimerStore> {
     private async processLog(ctx: LogContext) {
         if (ctx.mode == 'WORK') {
             await this.plugin.tracker?.updateActual()
+
+            const today = moment().format('YYYY-MM-DD')
+            const settings = this.plugin.getSettings()
+            let count = settings.dailyCompletedCount ?? 0
+            if (settings.lastCompletedDate !== today) {
+                count = 1
+            } else {
+                count += 1
+            }
+            this.plugin.updateSettings({
+                lastCompletedDate: today,
+                dailyCompletedCount: count,
+            })
+        }
+        if (this.plugin.actions) {
+            await this.plugin.actions.onSegmentEnd(ctx.mode)
         }
         const logFile = await this.logger.log(ctx)
         this.notify(ctx, logFile)
@@ -208,14 +227,43 @@ export default class Timer implements Readable<TimerStore> {
         })
     }
 
-    private endSession(state: TimerState) {
+    private endSession(state: TimerState, natural: boolean = false) {
         // setup new session
-        if (state.breakLen == 0) {
-            state.mode = 'WORK'
-        } else {
-            state.mode = state.mode == 'WORK' ? 'BREAK' : 'WORK'
+        const wasWork = state.mode === 'WORK'
+        
+        const settings = this.plugin.getSettings()
+        let nextCount = settings.dailyCompletedCount ?? 0
+        if (natural) {
+            const today = moment().format('YYYY-MM-DD')
+            if (settings.lastCompletedDate !== today) {
+                nextCount = 1
+            } else {
+                nextCount += 1
+            }
         }
-        state.duration = state.mode == 'WORK' ? state.workLen : state.breakLen
+
+        const isLongBreak = wasWork && nextCount > 0 && nextCount % 4 === 0
+
+        if (wasWork) {
+            if (state.breakLen > 0 || isLongBreak) {
+                state.mode = 'BREAK'
+            } else {
+                state.mode = 'WORK'
+            }
+        } else {
+            state.mode = 'WORK'
+        }
+
+        if (state.mode === 'BREAK') {
+            if (isLongBreak) {
+                state.duration = 15 // 15min break after 4th pomodoro
+            } else {
+                state.duration = state.breakLen
+            }
+        } else {
+            state.duration = state.workLen
+        }
+
         state.count = state.duration * 60 * 1000
         state.inSession = false
         state.running = false
@@ -230,9 +278,15 @@ export default class Timer implements Readable<TimerStore> {
 
     private notify(state: TimerState, logFile: TFile | void) {
         const emoji = state.mode == 'WORK' ? '🍅' : '🥤'
-        const text = `${emoji} You have been ${
-            state.mode === 'WORK' ? 'working' : 'breaking'
-        } for ${state.duration} minutes.`
+        let text = `${emoji} You have been ${state.mode === 'WORK' ? 'working' : 'breaking'
+            } for ${state.duration} minutes.`
+
+        if (state.mode === 'WORK' && this.plugin.getSettings().enableActions) {
+            const actionLabel = this.plugin.actions?.getPendingActionLabel()
+            if (actionLabel) {
+                text += ` ⏸️ Pendant la pause : ${actionLabel}`
+            }
+        }
 
         if (this.plugin.getSettings().useSystemNotification) {
             const Notification = (require('electron') as any).remote
@@ -278,6 +332,7 @@ export default class Timer implements Readable<TimerStore> {
     }
 
     public reset() {
+        this.plugin.actions?.cancelPending()
         this.update((state) => {
             if (state.elapsed > 0) {
                 this.logger.log(this.createLogContext(state))
@@ -303,13 +358,17 @@ export default class Timer implements Readable<TimerStore> {
     }
 
     public toggleMode(callback?: (state: TimerState) => void) {
+        const endedMode = this.state.mode
         this.update((s) => {
-            let updated = this.endSession(s)
+            let updated = this.endSession(s, false)
             if (callback) {
                 callback(updated)
             }
             return updated
         })
+        if (endedMode === 'BREAK') {
+            this.plugin.actions?.onSegmentEnd(endedMode)
+        }
     }
 
     public toggleTimer() {
