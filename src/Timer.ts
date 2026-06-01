@@ -190,7 +190,8 @@ export default class Timer implements Readable<TimerStore> {
             const today = moment().format('YYYY-MM-DD')
             const settings = this.plugin.getSettings()
             let count = settings.dailyCompletedCount ?? 0
-            if (settings.lastCompletedDate !== today) {
+            const dayChanged = settings.lastCompletedDate !== today
+            if (dayChanged) {
                 count = 1
             } else {
                 count += 1
@@ -198,6 +199,7 @@ export default class Timer implements Readable<TimerStore> {
             this.plugin.updateSettings({
                 lastCompletedDate: today,
                 dailyCompletedCount: count,
+                ...(dayChanged ? { cyclePosition: 0 } : {}),
             })
         }
         if (this.plugin.actions) {

@@ -84,6 +84,7 @@ export default class PomodoroSettings extends PluginSettingTab {
         const today = moment().format('YYYY-MM-DD')
         if (this._settings.lastCompletedDate !== today) {
             this._settings.dailyCompletedCount = 0
+            this._settings.cyclePosition = 0
             this._settings.lastCompletedDate = today
         }
 
