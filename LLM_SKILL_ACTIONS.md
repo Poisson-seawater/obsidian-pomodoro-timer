@@ -40,4 +40,4 @@ Le fichier actions.json doit obligatoirement respecter ce format :
    * **Modification** : Mets a jour le "label" ou les "pauses" de l'action.
    * **Suppression** : Supprime la cle et tout son contenu de "actions".
 3. **TU ecris** le fichier JSON propre et formate.
-4. **C'est fini.** Tu ne rediges aucun texte d'introduction ni de conclusion.
+4. **C'est fini.** Écris "pomodoro break: action update".
